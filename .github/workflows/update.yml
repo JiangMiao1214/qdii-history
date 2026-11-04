@@ -3,8 +3,8 @@ name: QDII cloud update and Pages
 on:
   workflow_dispatch:
   schedule:
-    # 15:00 UTC = 23:00 Asia/Shanghai. The gate excludes non-month-end days.
-    - cron: '0 15 28-31 * *'
+    # 15:00 UTC = 23:00 Asia/Shanghai. Daily checks recover delayed/dropped runs.
+    - cron: '0 15 * * *'
   push:
     branches: [main]
     paths: ['site/**', 'scripts/**', 'tests/**', 'requirements.txt', '.github/workflows/**']
@@ -21,22 +21,18 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.gate.outputs.run }}
+      month: ${{ steps.gate.outputs.month }}
     steps:
       - uses: actions/checkout@v6
-      - name: Get workflow creation time
-        id: clock
-        uses: actions/github-script@v8
         with:
-          script: |
-            const run = await github.rest.actions.getWorkflowRun({...context.repo,run_id:context.runId});
-            core.setOutput('created',run.data.created_at);
+          # A queued run's event SHA can predate another run's completion marker.
+          ref: main
+      - name: Test month-end scheduling without network dependencies
+        run: python -m unittest discover -s tests -p test_month_end.py -v
       - id: gate
-        env:
-          RUN_CREATED_AT: ${{ steps.clock.outputs.created }}
         run: python scripts/month_end.py
     permissions:
       contents: read
-      actions: read
 
   update:
     needs: gate
@@ -97,9 +93,31 @@ jobs:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: curl --fail --location --retry 6 --retry-delay 10 --retry-all-errors --max-time 30 "${PAGE_URL}data.json" -o /tmp/qdii-live.json
 
+  complete:
+    needs: [gate, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Record the completed month only after successful publication
+        env:
+          TARGET_MONTH: ${{ needs.gate.outputs.month }}
+        run: |
+          python scripts/month_end.py --complete "$TARGET_MONTH"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/month-end-state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Complete QDII month-end ${TARGET_MONTH} [skip ci]"
+            git push origin HEAD:main
+          fi
+
   notify:
-    needs: [gate, update, deploy]
-    if: always() && needs.gate.outputs.run == 'true'
+    needs: [gate, update, deploy, complete]
+    if: always() && (needs.gate.outputs.run == 'true' || needs.gate.result == 'failure')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -113,7 +131,7 @@ jobs:
         env:
           NOTIFY_LOGIN: ${{ vars.NOTIFY_LOGIN || 'JiangMiao1214' }}
           PAGE_URL: ${{ needs.deploy.outputs.page_url }}
-          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result == 'success' && needs.complete.result == 'success' && 'success' || 'failure' }}
         with:
           script: |
             const notify = require('./scripts/notify.cjs');
