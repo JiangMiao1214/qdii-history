@@ -1,13 +1,6 @@
 {
-  "checkedAt": "2026-10-31T03:46:42+08:00",
-  "newReports": [
-    {
-      "kind": "new",
-      "date": "2026-10-31",
-      "sha256": "3d877252948d00df41a5831433814f183744a0fd4892802d501d8652e05d6787",
-      "previousSha256": null
-    }
-  ],
+  "checkedAt": "2026-11-04T20:34:21+08:00",
+  "newReports": [],
   "latestDate": "2026-10-31",
   "total": 1830.09,
   "count": 196,
