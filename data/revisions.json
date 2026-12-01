@@ -5,5 +5,12 @@
     "date": "2026-10-31",
     "sha256": "3d877252948d00df41a5831433814f183744a0fd4892802d501d8652e05d6787",
     "previousSha256": null
+  },
+  {
+    "checkedAt": "2026-12-01T13:30:10+08:00",
+    "kind": "new",
+    "date": "2026-11-30",
+    "sha256": "d1842ae6bd5436cfed482726d412dbbe235aa64c0824196ecd1a2661d69fea86",
+    "previousSha256": null
   }
 ]
